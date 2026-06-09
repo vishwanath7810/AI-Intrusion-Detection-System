@@ -1,0 +1,14 @@
+**pycache**/
+*.pyc
+
+ids.db
+security_report.pdf
+
+venv/
+.env
+
+.vscode/
+.idea/
+
+.DS_Store
+Thumbs.db
