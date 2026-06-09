@@ -1,0 +1,782 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>AI Intrusion Detection System</title>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+
+        body{
+            font-family:Arial,sans-serif;
+            background:#081028;
+            color:white;
+            margin:0;
+            padding:30px;
+        }
+
+        h1,h2{
+            color:#4db8ff;
+        }
+
+        .cards{
+            display:flex;
+            flex-wrap:wrap;
+            gap:20px;
+            margin-bottom:20px;
+        }
+
+        .card{
+            background:#16213e;
+            padding:20px;
+            border-radius:10px;
+            min-width:220px;
+            box-shadow:0 0 10px rgba(0,0,0,.3);
+        }
+
+        .card h3{
+            margin:0;
+        }
+
+        .value{
+            font-size:28px;
+            margin-top:10px;
+            color:#00ff99;
+        }
+
+        input,
+        select{
+            width:100%;
+            padding:10px;
+            border:none;
+            border-radius:5px;
+            margin-top:5px;
+            box-sizing:border-box;
+        }
+
+        button{
+            padding:12px 20px;
+            background:#00c853;
+            border:none;
+            border-radius:5px;
+            color:white;
+            cursor:pointer;
+            margin-top:20px;
+            font-size:16px;
+        }
+
+        button:hover{
+            background:#00b34a;
+        }
+
+        table{
+            width:100%;
+            margin-top:20px;
+            border-collapse:collapse;
+            background:#16213e;
+            border-radius:10px;
+            overflow:hidden;
+        }
+
+        th{
+            background:#1e2d52;
+            padding:15px;
+            text-align:center;
+        }
+
+        td{
+            padding:15px;
+            text-align:center;
+            border-bottom:1px solid #2d3d66;
+        }
+
+        tr:hover{
+            background:#22345c;
+        }
+
+        canvas{
+            max-width:500px;
+            margin:auto;
+            display:block;
+        }
+
+        .form-card{
+            max-width:500px;
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+<h1>🛡 AI Intrusion Detection System</h1>
+
+<div class="cards">
+
+    <div class="card">
+        <h3>Accuracy</h3>
+        <div class="value" id="accuracy">0%</div>
+    </div>
+
+    <div class="card">
+        <h3>Total Predictions</h3>
+        <div class="value" id="total_predictions">0</div>
+    </div>
+
+    <div class="card">
+        <h3>Threats</h3>
+        <div class="value" id="attack_count">0</div>
+    </div>
+
+    <div class="card">
+        <h3>Normal Traffic</h3>
+        <div class="value" id="normal_count">0</div>
+    </div>
+
+    <div class="card">
+        <h3>Threat %</h3>
+        <div class="value" id="threat_percent">0%</div>
+    </div>
+
+    <div class="card">
+        <h3>Threat Level</h3>
+        <div class="value" id="threat_level">LOW</div>
+    </div>
+
+    <div class="card">
+        <h3>Last Alert</h3>
+        <div class="value" id="last_alert">None</div>
+    </div>
+    <div class="card">
+    <h3>Critical Alerts</h3>
+    <div class="value"
+         id="critical_count">
+        0
+    </div>
+</div>
+
+</div>
+
+<h2>Network Traffic Input</h2>
+
+<div class="card form-card">
+
+    <label>Protocol Type</label>
+
+    <select id="protocol_type">
+        <option value="0">TCP</option>
+        <option value="1">UDP</option>
+        <option value="2">ICMP</option>
+    </select>
+
+    <br><br>
+
+    <label>Duration</label>
+
+    <input type="number"
+           id="duration"
+           value="10">
+
+    <br><br>
+
+    <label>Source Bytes</label>
+
+    <input type="number"
+           id="src_bytes"
+           value="500">
+
+    <br><br>
+
+    <label>Destination Bytes</label>
+
+    <input type="number"
+           id="dst_bytes"
+           value="200">
+
+</div>
+
+<div id="alertBox"
+     style="
+     padding:15px;
+     border-radius:10px;
+     margin-bottom:20px;
+     font-size:20px;
+     font-weight:bold;">
+</div>
+
+<button onclick="runPrediction()">
+    Run Prediction
+</button>
+
+<button onclick="downloadLogs()">
+    Download Attack Logs
+</button>
+<button onclick="generateReport()">
+    Generate PDF Report
+</button>
+
+<h2 id="prediction_result">
+    Prediction : Waiting...
+</h2>
+
+
+
+
+
+<h2>Prediction History</h2>
+
+<table>
+
+<thead>
+<tr>
+    <th>Prediction</th>
+    <th>Date & Time</th>
+</tr>
+</thead>
+
+<tbody id="history_table">
+</tbody>
+
+</table>
+
+<h2>Attack Logs</h2>
+
+<table>
+
+<thead>
+<tr>
+    <th>Time</th>
+    <th>Protocol</th>
+    <th>Attack Score</th>
+    <th>Severity</th>
+</tr>
+</thead>
+
+<tbody id="attack_logs_table">
+</tbody>
+
+</table>
+
+<h2>Traffic Analysis</h2>
+
+<div class="card">
+    <canvas id="trafficChart"></canvas>
+</div>
+
+<h2>Threat Comparison</h2>
+
+<div class="card">
+    <canvas id="barChart"></canvas>
+</div>
+
+<h2>Attack Timeline</h2>
+
+<div class="card">
+    <canvas id="timelineChart"></canvas>
+</div>
+
+<script>
+
+let chart;
+let barChart;
+let timelineChart;
+async function loadStats(){
+
+    const response =
+    await fetch('/stats');
+
+    const data =
+    await response.json();
+
+    document.getElementById(
+        'accuracy'
+    ).innerHTML =
+    data.accuracy;
+
+    document.getElementById(
+        'total_predictions'
+    ).innerHTML =
+    data.total_predictions;
+
+    document.getElementById(
+        'attack_count'
+    ).innerHTML =
+    data.attack_count;
+
+    document.getElementById(
+        'normal_count'
+    ).innerHTML =
+    data.normal_count;
+    document.getElementById(
+    'critical_count'
+    ).innerHTML =
+    data.critical_count;
+
+    document.getElementById(
+        'last_alert'
+    ).innerHTML =
+    data.last_alert || "None";
+
+    document.getElementById(
+        'threat_percent'
+    ).innerHTML =
+    data.threat_percent + "%";
+
+    const threat =
+    document.getElementById(
+        'threat_level'
+    );
+
+    if(data.attack_count > 10){
+
+        threat.innerHTML = "HIGH";
+        threat.style.color = "#ff4d4d";
+
+    }
+    else if(data.attack_count > 5){
+
+        threat.innerHTML = "MEDIUM";
+        threat.style.color = "#ffcc00";
+
+    }
+    else{
+
+        threat.innerHTML = "LOW";
+        threat.style.color = "#00ff99";
+
+    }
+}
+
+
+async function loadHistory(){
+
+    const response =
+    await fetch('/history');
+
+    const data =
+    await response.json();
+
+    let rows = "";
+
+    data.slice().reverse().forEach(item => {
+
+        let color =
+        item.prediction === "Attack"
+        ? "#ff4d4d"
+        : "#00ff99";
+
+        rows += `
+        <tr>
+            <td style="color:${color};font-weight:bold;">
+                ${item.prediction}
+            </td>
+            <td>${item.time}</td>
+        </tr>
+        `;
+    });
+
+    document.getElementById(
+        'history_table'
+    ).innerHTML = rows;
+}
+async function loadTimeline(){
+
+    const response =
+    await fetch('/timeline');
+
+    const data =
+    await response.json();
+
+    let labels = [];
+    let values = [];
+
+    data.forEach(item => {
+
+        labels.push(
+            item.time
+        );
+
+        values.push(
+            item.prediction === "Attack"
+            ? 1
+            : 0
+        );
+
+    });
+
+    const ctx =
+    document.getElementById(
+        "timelineChart"
+    );
+
+    if(timelineChart){
+        timelineChart.destroy();
+    }
+
+    timelineChart =
+    new Chart(ctx,{
+
+        type:'line',
+
+        data:{
+
+            labels:labels,
+
+            datasets:[{
+
+                label:'Attack Timeline',
+
+                data:values,
+
+                borderColor:'#ff4d4d',
+
+                backgroundColor:'#ff4d4d',
+
+                tension:0.3
+
+            }]
+        }
+
+    });
+}
+
+async function loadAttackLogs(){
+
+    const response =
+    await fetch('/attack-logs');
+
+    const data =
+    await response.json();
+
+    let rows = "";
+
+    data.slice().reverse().forEach(log => {
+
+        let sevColor = "#00ff99";
+
+        if(log.severity === "Medium"){
+            sevColor = "#ffcc00";
+        }
+
+        if(log.severity === "High"){
+            sevColor = "#ff8800";
+        }
+
+        if(log.severity === "Critical"){
+            sevColor = "#ff0000";
+        }
+
+        rows += `
+        <tr>
+            <td>${log.time}</td>
+
+            <td>${log.protocol}</td>
+
+            <td style="
+                color:#ff4d4d;
+                font-weight:bold;">
+                ${log.attack_score}
+            </td>
+
+            <td style="
+                color:${sevColor};
+                font-weight:bold;">
+                ${log.severity}
+            </td>
+        </tr>
+        `;
+    });
+
+    document.getElementById(
+        'attack_logs_table'
+    ).innerHTML = rows;
+}
+
+
+async function loadChart(){
+
+    const response =
+    await fetch('/stats');
+
+    const data =
+    await response.json();
+
+    const ctx =
+    document.getElementById(
+        'trafficChart'
+    );
+
+    if(chart){
+        chart.destroy();
+    }
+
+    chart = new Chart(ctx,{
+        type:'pie',
+        data:{
+            labels:[
+                'Normal',
+                'Attack'
+            ],
+            datasets:[{
+                data:[
+                    data.normal_count || 0,
+                    data.attack_count || 0
+                ],
+                backgroundColor:[
+                    '#00ff99',
+                    '#ff4d4d'
+                ]
+            }]
+        },
+        options:{
+            responsive:true,
+            plugins:{
+                legend:{
+                    labels:{
+                        color:'white'
+                    }
+                }
+            }
+        }
+    });
+
+    const barctx =
+    document.getElementById(
+        "barChart"
+    );
+
+    if(barChart){
+        barChart.destroy();
+    }
+
+    barChart =
+    new Chart(barctx,{
+
+        type:'bar',
+
+        data:{
+
+            labels:[
+                'Normal',
+                'Attack'
+            ],
+
+            datasets:[{
+
+                label:'Traffic',
+
+                data:[
+                    data.normal_count,
+                    data.attack_count
+                ],
+
+                backgroundColor:[
+                    '#00ff99',
+                    '#ff4d4d'
+                ]
+
+            }]
+        }
+    });
+}
+
+function generateReport(){
+
+    window.location.href =
+    "/report";
+
+}
+
+
+
+
+
+async function runPrediction(){
+
+    try{
+
+        const response =
+        await fetch('/predict',{
+
+            method:'POST',
+
+            headers:{
+                'Content-Type':'application/json'
+            },
+
+            body:JSON.stringify({
+
+                duration:
+                document.getElementById(
+                    'duration'
+                ).value,
+
+                protocol:
+                document.getElementById(
+                    'protocol_type'
+                ).value,
+
+                src_bytes:
+                document.getElementById(
+                    'src_bytes'
+                ).value,
+
+                dst_bytes:
+                document.getElementById(
+                    'dst_bytes'
+                ).value
+
+            })
+
+        });
+
+        if(!response.ok){
+
+            throw new Error(
+                "Prediction Failed"
+            );
+        }
+
+        const data =
+        await response.json();
+
+        const alertBox =
+        document.getElementById(
+            "alertBox"
+        );
+
+        if(data.prediction === "Attack"){
+
+            alertBox.innerHTML =
+            "⚠ ATTACK DETECTED";
+
+            alertBox.style.background =
+            "#ff4d4d";
+
+            alertBox.style.color =
+            "white";
+
+        }
+        else{
+
+            alertBox.innerHTML =
+            "✅ NORMAL TRAFFIC";
+
+            alertBox.style.background =
+            "#00c853";
+
+            alertBox.style.color =
+            "white";
+        }
+
+        let resultBox =
+        document.getElementById(
+            "prediction_result"
+        );
+
+        resultBox.innerHTML =
+        "Prediction : " +
+        data.prediction;
+
+        if(data.prediction === "Attack"){
+
+            resultBox.style.color =
+            "#ff4d4d";
+
+        }
+        else{
+
+            resultBox.style.color =
+            "#00ff99";
+
+        }
+
+        loadStats();
+        loadHistory();
+        loadAttackLogs();
+        loadChart();
+        loadTimeline();
+
+    }
+    catch(error){
+
+        console.error(error);
+
+        document.getElementById(
+            'prediction_result'
+        ).innerHTML =
+        "Prediction Error";
+    }
+}
+
+
+async function downloadLogs(){
+
+    const response =
+    await fetch('/export');
+
+    const data =
+    await response.json();
+
+    const blob =
+    new Blob(
+        [
+            JSON.stringify(
+                data,
+                null,
+                2
+            )
+        ],
+        {
+            type:
+            "application/json"
+        }
+    );
+
+    const url =
+    URL.createObjectURL(blob);
+
+    const a =
+    document.createElement("a");
+
+    a.href = url;
+
+    a.download =
+    "attack_logs.json";
+
+    document.body.appendChild(a);
+
+    a.click();
+
+    document.body.removeChild(a);
+}
+
+
+
+loadStats();
+loadHistory();
+loadAttackLogs();
+loadChart();
+loadTimeline();
+
+
+setInterval(() => {
+
+    loadStats();
+    loadHistory();
+    loadAttackLogs();
+    loadChart();
+    loadTimeline();
+
+}, 5000);
+
+</script>
+
+</body>
+</html>
